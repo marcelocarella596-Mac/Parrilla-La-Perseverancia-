@@ -173,7 +173,7 @@ select,input{width:100%;background:#0e0e0e;border:1px solid #333;color:#fff;padd
     </div>
     <button class="btn" style="background:linear-gradient(180deg,#27ae60,#176238);border-color:#2ecc71" onclick="habilitarCargaMesa()">➕ CARGAR PEDIDO EN ESTA MESA</button>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
-      <button class="btn-m cob" style="padding:12px;font-size:12px" onclick="cobrar(mesaSel)">💵 COBRAR + PROPINA</button>
+      <button class="btn-m cob" style="padding:12px;font-size:12px" onclick="cobrar(claveComandaActiva())">💵 COBRAR + PROPINA</button>
       <button class="btn-m" style="padding:10px;background:#222" onclick="cerrarModal()">CERRAR</button>
     </div>
   </div>
@@ -659,7 +659,11 @@ async function abrirCaja(){
   document.getElementById('modalCaja').style.display='flex';
 }
 async function cobrar(nom){
-  const cmd=comandas[nom];if(!cmd)return alert('Sin comanda');
+  if(!comandas[nom]){
+    const encontrada = Object.keys(comandas).find(k => comandas[k].mesaBase===nom || comandas[k].mesa===nom || comandas[k].canal===nom);
+    if(encontrada) nom = encontrada;
+  }
+  const cmd=comandas[nom];if(!cmd)return alert('Sin comanda: '+nom);
   if(String(cmd.estado||'').toUpperCase()==='COBRADA')return alert('Esta comanda ya está COBRADA');
   const totalFijo=Number(cmd.total_cobrado||cmd.total||0);
   const medio=pedirMedioCobro();if(!medio)return;
