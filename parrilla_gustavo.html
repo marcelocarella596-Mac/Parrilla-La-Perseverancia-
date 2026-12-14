@@ -675,10 +675,21 @@ async function cobrar(nom){
   const ventaKey='venta_'+baseId;
   const venta={...cmd,estado:'COBRADA',cobradaEn:ahora,cobradaPor:'Gustavo',total_cobrado:totalFijo,propina:prop,medio_pago:medio,schemaVersion:APP_VERSION};
   const mov={id:ventaKey,tipo:'INGRESO',categoria:'VENTA',concepto:`Cobro ${nom}`,monto:totalFijo,medio_pago:medio,afecta_caja_efectivo:medio==='EFECTIVO',mesa:nom,comandaId:cmd.id||cmd.nroOrden||nom,usuario:'Gustavo',rol:'DUEÑO_PARRILLA',timestamp:ahora,fechaISO:new Date(ahora).toISOString()};
-  const ops=[db.ref('comandas_activas/'+nom).update({estado:'COBRADA',total_cobrado:totalFijo,propina:prop,medio_pago:medio,timestamp_estado:ahora}),db.ref('ventas/'+ventaKey).set(venta),db.ref('caja_movimientos/'+ventaKey).set(mov),db.ref('historial_caja/'+ventaKey).set(mov)];
+  const base = cmd.mesaBase || cmd.canal || nom;
+  const esCanal = ['Mostrador','Delivery','Pickup','WhatsApp'].some(c => base.includes(c));
+  const ops=[
+    db.ref('ventas/'+ventaKey).set(venta),
+    db.ref('caja_movimientos/'+ventaKey).set(mov),
+    db.ref('historial_caja/'+ventaKey).set(mov)
+  ];
+  if(esCanal){
+    ops.push(db.ref('comandas_activas/'+nom).remove());
+  } else {
+    ops.push(db.ref('comandas_activas/'+nom).update({estado:'COBRADA',total_cobrado:totalFijo,propina:prop,medio_pago:medio,timestamp_estado:ahora}));
+  }
   if(prop>0){ops.push(db.ref('propinas_dia/prop_'+baseId).set({mesa:nom,monto:prop,timestamp:ahora,cajero:'Gustavo',medio_pago:medio}));}
   await Promise.all(ops);
-  publicarMensaje(`✅ ${nom} COBRADA $${totalFijo.toLocaleString()} ${medio} Propina $${prop}`,ahora).catch(()=>{});
+  publicarMensaje(`✅ ${nom} COBRADA $${totalFijo.toLocaleString()} ${medio} Propina $${prop}`+(esCanal?' - LIBERADA':''),ahora).catch(()=>{});
   cerrarModal();
 }
 function cobrarSel(){const key=claveComandaActiva();if(comandas[key])cobrar(key);else alert('Seleccioná una comanda del plano');}
